@@ -8,8 +8,10 @@
 2. **先用 `Presentations` 做初版**：根据模板和参考资料，先创建一版遵循模板规则、叙事结构清晰的初始成果。
 3. **再用 `html-ppt` 做最终美化**：让用户从 `html-ppt` 的 36 个 themes 里选择一个主题，把它作为“美化层”叠加到模板风格之上，用于优化节奏、动画、全屏、轮播、交互和视觉完成度。
 4. **必须通过对话确认 PPTX**：HTML 是主要输出；是否还需要 PPTX，必须问用户。
-5. **必须做二轮逐页检测**：最终版生成后，agent 需要从第一页到最后一页检查排版、动画、全屏、导出和设计深化空间。
-6. **必须避免版式重复**：如果很多页都像同一个卡片网格或同一种标题+框架组合，需要继续优化，让设计更丰富、多样、有节奏。
+5. **动画默认开启**：每页默认使用可重播的入场动画；只有明确标记为静态页时才允许省略。
+6. **统一固定画布和语义区域**：所有 HTML 页面使用 1280 × 720 逻辑画布，整体缩放，并标记正文、页眉、页脚和控制区。
+7. **必须通过自动 QA 门禁**：浏览器脚本逐页检测文字裁切、文字重叠、正文撞模板 chrome、控制条遮挡、越界、全屏、导出和 reduced-motion。
+8. **必须做二轮逐页检测**：自动检查通过后，agent 仍需要从第一页到最后一页检查设计丰富度、视觉层级和版式节奏。
 
 ## Skill 名称
 
@@ -258,19 +260,41 @@ agent 使用 `html-ppt` 将初版成果优化为最终 HTML slides。
 
 - 保留模板风格。
 - 应用用户选择的 theme。
+- 使用固定 1280 × 720 `data-slide-stage`，整体缩放。
+- 用 `data-region` 标记正文和模板 chrome，并把控制条放在 slide stage 外部。
 - 全屏按钮。
 - 轮播或 carousel 导航。
 - 上一页 / 下一页控制。
 - 页码或 slide counter。
 - 键盘导航。
-- 适度 CSS 动画。
+- 默认可重播 CSS 动画，典型页面使用 2–4 个 `data-anim` 组。
+- 在导出模式和 reduced-motion 模式下关闭动画并保持内容可见。
 - 必要时使用 canvas FX。
 - 支持 `?slide=N`、`?full=1`、`?export=1`。
 - export 模式隐藏导航控件。
 
-### 7. 二轮逐页检测与设计深化
+### 7. 自动 HTML QA 门禁
 
-最终 HTML 版生成后，agent 必须进行二轮检测，从第一页到最后一页逐页检查。这个步骤不是可选项，不能只看首页或只看 contact sheet。
+先运行：
+
+```powershell
+.\scripts\validate-html-deck.ps1 `
+  -HtmlPath "path\deck.html" `
+  -ReportPath "path\layout-qa.json" `
+  -ScreenshotsDir "path\qa-screens"
+```
+
+检测器会逐页检查 1280 × 720 普通视图、1920 × 1080 全屏、两种导出尺寸和 reduced-motion。只要报告中仍有 error，就不能交付或开始 PPTX 图片渲染。
+
+布局与动画的 DOM/CSS 契约见：
+
+```text
+references/html-layout-contract.md
+```
+
+### 8. 二轮逐页检测与设计深化
+
+自动检查通过后，agent 必须进行二轮视觉检测，从第一页到最后一页逐页检查。这个步骤不是可选项，不能只看首页或只看 contact sheet。
 
 第一类检查是技术质量：
 
@@ -294,7 +318,7 @@ agent 使用 `html-ppt` 将初版成果优化为最终 HTML slides。
 
 如果二轮检测发现问题，agent 必须继续迭代弱页，然后重新检查相关页面。不能因为“所有页面都已经生成”就直接交付。
 
-### 8. 避免之前的错误
+### 9. 避免之前的错误
 
 这个 skill 明确要求 agent 不能再犯这些错误：
 
@@ -310,7 +334,7 @@ agent 使用 `html-ppt` 将初版成果优化为最终 HTML slides。
 
 正确做法是使用固定 16:9 逻辑画布，例如 1280 x 720，然后整体缩放到屏幕，而不是让每个文本块单独重排。
 
-### 9. 截图 QA
+### 10. 截图 QA
 
 交付前应检查：
 
@@ -329,7 +353,7 @@ agent 使用 `html-ppt` 将初版成果优化为最终 HTML slides。
 - 控件遮挡内容。
 - 导出图里出现导航 UI。
 
-### 10. PPTX 输出
+### 11. PPTX 输出
 
 如果用户选择需要 PPTX，有两种路线：
 
@@ -400,10 +424,14 @@ template-driven-slides-creator/
 │  └─ openai.yaml
 ├─ references/
 │  ├─ design-rules.md
+│  ├─ html-layout-contract.md
 │  └─ workflow.md
 ├─ scripts/
 │  ├─ build-picture-pptx.ps1
-│  └─ render-html-slides.ps1
+│  ├─ render-html-slides.ps1
+│  ├─ validate-html-deck.cjs
+│  ├─ validate-html-deck.ps1
+│  └─ test-validate-html-deck.ps1
 ├─ .gitignore
 └─ README.md
 ```
@@ -424,6 +452,7 @@ python path/to/skill-creator/scripts/quick_validate.py path/to/template-driven-s
 - skill 目录名与 skill 名称一致。
 - `agents/openai.yaml` 展示信息匹配新名称。
 - 引用文件和脚本路径存在。
+- 自动验证器的 valid fixture 通过、invalid fixture 按预期失败。
 
 ## 外部 Skill 源地址
 

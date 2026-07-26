@@ -1,4 +1,4 @@
 interface:
   display_name: "Template-Driven Slides Creator"
-  short_description: "Create template-driven slides with required Presentations and html-ppt."
-  default_prompt: "Use $template-driven-slides-creator to create slides from my PPT template and reference materials. Check Presentations and html-ppt first, ask whether I need PPTX, then let me choose one html-ppt theme before final polish."
+  short_description: "Build animated template decks with strict layout QA."
+  default_prompt: "Use $template-driven-slides-creator to create an animated HTML deck from my PPT template and reference materials, then run the strict layout validator before delivery and ask whether I also need PPTX."

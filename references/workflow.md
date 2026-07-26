@@ -1,5 +1,21 @@
 # Workflow
 
+## Contents
+
+1. Required Skill Gate
+2. Confirm PPTX Requirement
+3. Gather Inputs
+4. Inspect the Template
+5. Build the First-Pass Result With Presentations
+6. Ask the User to Choose an html-ppt Theme
+7. Refine the Final HTML Deck With html-ppt
+8. Automated HTML QA Gate
+9. Mandatory Second-Pass Slide Review
+10. Responsive Fullscreen Rules
+11. Layout QA
+12. Build PPTX When Requested
+13. Final Response
+
 ## 1. Required Skill Gate
 
 This skill requires both `presentations:Presentations` and `html-ppt`.
@@ -131,12 +147,18 @@ Required behavior:
 
 - Preserve the original template style as the base visual system.
 - Apply the user-selected html-ppt theme as controlled polish, not a replacement brand.
+- Read and implement [html-layout-contract.md](html-layout-contract.md).
+- Use a fixed 1280 x 720 `data-slide-stage` and scale it as one unit.
+- Mark the main composition with `data-region="content"` and persistent template areas with semantic region markers.
+- Keep visible controls outside the slide stage and mark them with `data-slide-control`.
 - Add carousel-style slide navigation with previous/next buttons, dots, counter, and keyboard support.
 - Support keyboard navigation: ArrowLeft/ArrowRight, PageUp/PageDown, Home/End, Space, and F for fullscreen when practical.
 - Add a visible fullscreen button.
 - Support query parameters for QA/export: `?slide=N`, `?full=1`, and `?export=1`.
 - Hide UI controls in export mode.
-- Add appropriate CSS animations and optional canvas FX from html-ppt when they improve comprehension.
+- Add replayable CSS entry animation by default: normally 2-4 `data-anim` groups per slide.
+- Disable animation in export and reduced-motion modes without hiding content.
+- Use canvas FX only when they improve comprehension.
 
 Use template-inspired layouts such as:
 
@@ -149,9 +171,39 @@ Use template-inspired layouts such as:
 - Recommendation cards.
 - Closing / decision page.
 
-## 8. Mandatory Second-Pass Slide Review
+## 8. Automated HTML QA Gate
+
+Run the bundled validator before visual review:
+
+```powershell
+.\scripts\validate-html-deck.ps1 `
+  -HtmlPath "path\deck.html" `
+  -ReportPath "path\layout-qa.json" `
+  -ScreenshotsDir "path\qa-screens"
+```
+
+The validator runs every slide at:
+
+- 1280 x 720 baseline
+- 1920 x 1080 fullscreen
+- 1280 x 720 export
+- 1920 x 1080 export
+- reduced-motion mode
+
+It checks stage geometry, semantic regions, clipping, text overlap, chrome
+collisions, control collisions, off-slide content, page overflow, runtime
+errors, default animation coverage, export/reduced-motion shutdown, hidden
+animated content, and unsafe canvas FX.
+
+A non-zero exit is a hard stop. Fix the deck and rerun the validator. Do not
+silence errors with broad QA exclusions.
+
+## 9. Mandatory Second-Pass Slide Review
 
 After the final HTML deck is generated, run a second-pass review from slide 1 to the final slide. This is required before delivery and before PPTX export when PPTX is requested.
+
+Start from the automated report and screenshots, then use visual judgment for
+hierarchy, rhythm, and aesthetics. Passing automation alone is not sufficient.
 
 For each slide, inspect technical quality:
 
@@ -176,7 +228,7 @@ If multiple pages repeat the same rhythm, redesign the weakest pages before deli
 
 If the second-pass review finds issues or meaningful design opportunities, iterate those slides and rerun the relevant screenshots/checks. Do not deliver the deck solely because all requested pages exist.
 
-## 9. Responsive Fullscreen Rules
+## 10. Responsive Fullscreen Rules
 
 Fullscreen correctness is mandatory.
 
@@ -185,15 +237,17 @@ Use one fixed logical 16:9 slide coordinate system and scale the complete slide 
 Recommended model:
 
 - `.deck-shell` owns the viewport.
-- `.slide-stage` stays 1280 x 720.
+- `.slide-stage[data-slide-stage]` stays 1280 x 720.
 - JavaScript computes `scale = min(window.innerWidth / 1280, window.innerHeight / 720)`.
 - Apply scale to the whole slide stage using `zoom` or `transform`.
 - In normal mode, cap scale at 1 if a centered preview is desired.
 - In fullscreen mode, allow scale above 1 so content fills the screen without leaving large blank lower areas.
+- Recompute after `document.fonts.ready`, resize, and fullscreen changes.
+- Reserve space for visible controls in normal mode; do not place controls inside the stage.
 
 Do not let individual text blocks, cards, or diagrams reflow independently in fullscreen. That caused previous failures such as top-heavy slides, incorrect screen fit, and broken geometry.
 
-## 10. Layout QA
+## 11. Layout QA
 
 Use screenshots before final delivery:
 
@@ -215,13 +269,17 @@ Fix these issues before delivery:
 - Export mode showing navigation UI.
 - Cropped or off-screen content.
 
-## 11. Build PPTX When Requested
+After any layout, font, copy-length, chrome, or runtime change, rerun the
+automated validator before taking the final contact sheet.
+
+## 12. Build PPTX When Requested
 
 If the user requested PPTX, choose the route based on their answer.
 
 For high-fidelity image-based PPTX:
 
 ```powershell
+.\scripts\validate-html-deck.ps1 -HtmlPath "path\deck.html" -ReportPath "path\layout-qa.json"
 .\scripts\render-html-slides.ps1 -HtmlPath "path\deck.html" -OutDir "path\frames" -SlideCount 9
 .\scripts\build-picture-pptx.ps1 -ImageDir "path\frames" -OutPptx "path\deck.pptx" -SlideCount 9
 ```
@@ -248,7 +306,7 @@ Verify PPTX:
 
 If PPTX is generated after the second-pass HTML review, inspect the PPTX output from first slide to last slide as well. Confirm the second-pass fixes survived export/rebuild.
 
-## 12. Final Response
+## 13. Final Response
 
 Summarize:
 
@@ -256,5 +314,6 @@ Summarize:
 - PPTX location if requested.
 - Selected html-ppt theme.
 - Required dependency status.
+- Automated QA report location and zero-error result.
 - Confirmation that second-pass slide-by-slide QA/design enrichment was completed.
 - Any known residual limitation, especially whether PPTX is image-based or editable.

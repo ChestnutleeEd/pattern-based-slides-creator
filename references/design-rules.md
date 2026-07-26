@@ -1,5 +1,19 @@
 # Design Rules
 
+## Contents
+
+- Template Preservation
+- Theme Layering
+- Business-Clean Look
+- Layout Patterns
+- Layout Contract
+- Layout Variety
+- Text Handling
+- Fullscreen Scaling
+- Animation
+- Canvas FX
+- PPTX Image Export
+
 ## Template Preservation
 
 The supplied template is the design authority. Preserve:
@@ -68,6 +82,20 @@ Use these patterns when fitting source content:
 - Actions: prioritized action cards with owner, reason, and expected effect.
 - Closing: concise decision ask or next-step frame.
 
+## Layout Contract
+
+Follow [html-layout-contract.md](html-layout-contract.md). Use a fixed 1280 x
+720 stage, semantic region markers, and template-derived safe-area variables.
+
+- Keep macro-layout in grid or flex containers inside `data-region="content"`.
+- Keep template chrome in `header`, `footer`, or `chrome` regions.
+- Keep navigation outside `data-slide-stage`.
+- Reserve absolute positioning for persistent chrome, background decoration,
+  and diagrams that genuinely require coordinates.
+- Wait for fonts before measuring. Font fallback changes line breaks and is a
+  common cause of late overlap.
+- Treat clipping and overlap as content/layout failures. Do not hide overflow.
+
 ## Layout Variety
 
 The final deck should look authored when viewed as a contact sheet. Preserve template coherence, but vary the macro-layout rhythm.
@@ -104,6 +132,9 @@ Keep body copy short:
 - Card titles: 2-5 words.
 - Card body: 1-2 lines when possible.
 - Dense technical identifiers can be placed in monospace-style chips or evidence strips.
+- Headlines: no more than 2 lines on the fixed canvas.
+- Default body text: at least 18 logical pixels; footnotes/chrome: at least 11.
+- Grid and flex children: `min-width: 0; min-height: 0`.
 
 If text becomes too long:
 
@@ -135,12 +166,14 @@ Hard failures:
 
 ## Animation
 
-Animations should feel like a polished business presentation:
+Animations are enabled by default and should feel like a polished business presentation:
 
 - Fast enough to support pacing.
 - Simple enough not to distract.
 - Consistent across slides.
-- Disabled or stabilized for export screenshots when needed.
+- Replayed whenever the slide becomes active.
+- Disabled for export screenshots and reduced-motion users without hiding content.
+- Usually limited to 2-4 entry groups per slide.
 
 Good choices:
 
@@ -149,6 +182,9 @@ Good choices:
 - Staggered reveal for timelines/process chains.
 - Small zoom-pop for KPIs.
 - Line draw for process and timeline connectors.
+
+Use `data-static-slide` only when stillness is a deliberate design decision,
+not because animation was forgotten.
 
 ## Canvas FX
 
@@ -180,3 +216,5 @@ Tradeoff:
 
 - Image-based PPTX is visually faithful and crisp.
 - It is not text-editable. If editability is required, rebuild natively with PowerPoint shapes and accept a separate QA pass.
+
+Run `scripts/validate-html-deck.ps1` successfully before rendering image frames.

@@ -4,7 +4,10 @@ param(
   [Parameter(Mandatory=$true)][int]$SlideCount,
   [int]$Width = 3840,
   [int]$Height = 2160,
-  [string]$BrowserPath = ""
+  [string]$BrowserPath = "",
+  [string]$NodePath = "",
+  [string]$NodeModulesPath = "",
+  [switch]$SkipValidation
 )
 
 $ErrorActionPreference = "Stop"
@@ -12,6 +15,17 @@ $ErrorActionPreference = "Stop"
 $resolvedHtml = Resolve-Path -LiteralPath $HtmlPath
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 $resolvedOut = Resolve-Path -LiteralPath $OutDir
+
+if (-not $SkipValidation) {
+  $validator = Join-Path $PSScriptRoot "validate-html-deck.ps1"
+  $qaReport = Join-Path $resolvedOut.Path "layout-qa.json"
+  & $validator `
+    -HtmlPath $resolvedHtml.Path `
+    -ReportPath $qaReport `
+    -NodePath $NodePath `
+    -NodeModulesPath $NodeModulesPath `
+    -BrowserPath $BrowserPath
+}
 
 if (-not $BrowserPath) {
   $candidates = @(
@@ -40,6 +54,9 @@ for ($i = 1; $i -le $SlideCount; $i++) {
     --virtual-time-budget=2500 `
     "--screenshot=$shot" `
     $url | Out-Null
+  if ($LASTEXITCODE -ne 0) {
+    throw "Browser screenshot failed for slide $i with exit code $LASTEXITCODE."
+  }
   if (-not (Test-Path -LiteralPath $shot)) {
     throw "Screenshot was not created: $shot"
   }
